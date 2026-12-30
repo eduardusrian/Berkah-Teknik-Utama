@@ -169,11 +169,18 @@
           </div>
         </div>
 
-        <div class="row3">
+        <div class="row">
           <div>
             <label>Tanggal Order</label>
             <input id="oDate" type="date" required>
           </div>
+          <div>
+            <label>Jam Order</label>
+            <input id="oTime" type="time">
+          </div>
+        </div>
+
+        <div class="row">
           <div>
             <label>Status</label>
             <select id="oStatus">
@@ -207,7 +214,7 @@
         <table>
           <thead>
             <tr>
-              <th>Tgl</th><th>Customer</th><th>Lokasi</th><th>AC</th>
+              <th>Tgl & Jam</th><th>Customer</th><th>Lokasi</th><th>AC</th>
               <th>Biaya</th><th>Status</th><th>Bayar</th><th>Aksi</th>
             </tr>
           </thead>
@@ -229,7 +236,7 @@
       <div class="table-wrap">
         <table>
           <thead>
-            <tr><th>Tgl Service</th><th>Customer</th><th>Teknisi</th><th>Pekerjaan</th><th>Catatan</th><th>Aksi</th></tr>
+            <tr><th>Tgl & Jam Service</th><th>Customer</th><th>Teknisi</th><th>Pekerjaan</th><th>Catatan</th><th>Aksi</th></tr>
           </thead>
           <tbody id="reportTable"></tbody>
         </table>
@@ -332,10 +339,14 @@
       <textarea id="rWork" required placeholder="Cuci AC indoor & outdoor, vakum, cek freon..."></textarea>
       <label>Catatan / Rekomendasi</label>
       <textarea id="rNotes" placeholder="Kondisi AC, part diganti, saran untuk customer..."></textarea>
-      <div class="row">
+      <div class="row3">
         <div>
           <label>Tanggal Service *</label>
           <input id="rDate" type="date" required>
+        </div>
+        <div>
+          <label>Jam Service</label>
+          <input id="rTime" type="time">
         </div>
         <div>
           <label>Status Order</label>
@@ -431,6 +442,11 @@ function todayStr(){
   return new Date(d.getTime() - off*60000).toISOString().slice(0,10);
 }
 
+function nowTimeStr(){
+  const d = new Date();
+  return String(d.getHours()).padStart(2,'0') + ':' + String(d.getMinutes()).padStart(2,'0');
+}
+
 function fmtRp(n){
   n = Number(n) || 0;
   return 'Rp ' + n.toLocaleString('id-ID');
@@ -441,6 +457,11 @@ function fmtDate(s){
   const d = new Date(s + 'T00:00:00');
   if(isNaN(d)) return s;
   return d.toLocaleDateString('id-ID', {day:'2-digit', month:'short', year:'numeric'});
+}
+
+function fmtDateTime(dateStr, timeStr){
+  const d = fmtDate(dateStr);
+  return timeStr ? d + ' · ' + timeStr : d;
 }
 
 function fmtDateLong(s){
@@ -559,6 +580,7 @@ orderForm.addEventListener('submit', e => {
     capacity: $('oCapacity').value.trim(),
     cost: Number($('oCost').value) || 0,
     date: $('oDate').value || todayStr(),
+    time: $('oTime').value || '',
     status: $('oStatus').value,
     paid: $('oPaid').value === '1',
     notes: $('oNotes').value.trim()
@@ -598,6 +620,7 @@ function resetOrderForm(){
   orderForm.reset();
   $('oId').value = '';
   $('oDate').value = todayStr();
+  $('oTime').value = nowTimeStr();
   $('oStatus').value = 'Menunggu';
   $('oPaid').value = '0';
   $('orderFormTitle').textContent = '➕ Input Orderan Masuk';
@@ -614,6 +637,7 @@ function editOrder(id){
   $('oCapacity').value = o.capacity || '';
   $('oCost').value = o.cost;
   $('oDate').value = o.date;
+  $('oTime').value = o.time || '';
   $('oStatus').value = o.status;
   $('oPaid').value = o.paid ? '1' : '0';
   $('oNotes').value = o.notes || '';
@@ -648,7 +672,8 @@ function payOrder(orderId){
     '📱 ' + esc(o.phone) + '<br>' +
     '📍 ' + esc(o.location) + '<br>' +
     '❄️ ' + esc(o.brand || '-') + ' — ' + esc(o.capacity || '-') + '<br>' +
-    '💵 Biaya Order: ' + fmtRp(o.cost);
+    '💵 Biaya Order: ' + fmtRp(o.cost) +
+    (o.date ? '<br>📅 ' + fmtDateTime(o.date, o.time) : '');
 
   $('pMethod').value = o.paymentMethod || 'Cash';
   $('pDate').value = todayStr();
@@ -711,6 +736,7 @@ function openReportModal(orderId){
     '📱 ' + esc(o.phone) + '<br>' +
     '📍 ' + esc(o.location) + '<br>' +
     '❄️ ' + esc(o.brand || '-') + ' — ' + esc(o.capacity || '-') + '<br>' +
+    '📅 Order: ' + fmtDateTime(o.date, o.time) + '<br>' +
     '💵 Biaya: ' + fmtRp(o.cost) +
     ' · ' + (o.paid ? '<span style="color:#15803d;font-weight:700">Lunas</span>' : '<span style="color:#b91c1c;font-weight:700">Belum Bayar</span>');
 
@@ -720,12 +746,14 @@ function openReportModal(orderId){
     $('rWork').value = existing.work || '';
     $('rNotes').value = existing.notes || '';
     $('rDate').value = existing.date || todayStr();
+    $('rTime').value = existing.time || '';
     $('rStatus').value = o.status;
   } else {
     $('rTech').value = '';
     $('rWork').value = '';
     $('rNotes').value = '';
     $('rDate').value = todayStr();
+    $('rTime').value = nowTimeStr();
     $('rStatus').value = 'Selesai';
   }
 
@@ -759,7 +787,8 @@ $('reportForm').addEventListener('submit', async e => {
     tech: $('rTech').value.trim(),
     work: $('rWork').value.trim(),
     notes: $('rNotes').value.trim(),
-    date: $('rDate').value || todayStr()
+    date: $('rDate').value || todayStr(),
+    time: $('rTime').value || ''
   };
 
   const idx = db.reports.findIndex(r => r.orderId === orderId);
@@ -815,6 +844,7 @@ function sendReportFromModal(){
   db.reports[idx].work = $('rWork').value.trim();
   db.reports[idx].notes = $('rNotes').value.trim();
   db.reports[idx].date = $('rDate').value || todayStr();
+  db.reports[idx].time = $('rTime').value || '';
   order.status = $('rStatus').value;
 
   saveDB();
@@ -909,10 +939,12 @@ function generateReportPDF(order, report){
   kv('No. HP / WhatsApp', order.phone);
   kv('Lokasi / Alamat', order.location);
   kv('Merk / Kapasitas AC', (order.brand || '-') + ' — ' + (order.capacity || '-'));
+  kv('Tanggal & Jam Order', fmtDateTime(order.date, order.time));
 
   /* ---------- DETAIL SERVICE ---------- */
   section('DETAIL SERVICE');
   kv('Tanggal Service', fmtDateLong(report.date));
+  kv('Jam Service', report.time || '-');
   kv('Teknisi', report.tech || '-', true);
   kv('Pekerjaan', report.work || '-');
   kv('Catatan', report.notes || '-');
@@ -947,7 +979,7 @@ function generateReportPDF(order, report){
 
   doc.setFontSize(16);
   doc.setTextColor(180, 83, 9);
-  doc.text(nextStr, M + 6, y + 18);
+  doc.text(nextStr + (report.time ? ' · ' + report.time : ''), M + 6, y + 18);
 
   doc.setFont('helvetica', 'normal');
   doc.setFontSize(8.5);
@@ -1117,9 +1149,9 @@ function renderDashboard(){
   if(recent.length === 0){
     wrap.innerHTML = '<div class="empty"><span class="big">📭</span>Belum ada orderan</div>';
   } else {
-    wrap.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Tgl</th><th>Customer</th><th>AC</th><th>Biaya</th><th>Status</th><th>Bayar</th></tr></thead><tbody>' +
+    wrap.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Tgl & Jam</th><th>Customer</th><th>AC</th><th>Biaya</th><th>Status</th><th>Bayar</th></tr></thead><tbody>' +
       recent.map(o => '<tr>' +
-        '<td>' + fmtDate(o.date) + '</td>' +
+        '<td>' + fmtDate(o.date) + (o.time ? '<br><span class="tag">' + esc(o.time) + '</span>' : '') + '</td>' +
         '<td><b>' + esc(o.name) + '</b><br><span class="tag">' + esc(o.phone) + '</span></td>' +
         '<td>' + esc(o.brand || '-') + '<br><span class="tag">' + esc(o.capacity || '-') + '</span></td>' +
         '<td>' + fmtRp(o.cost) + '</td>' +
@@ -1145,7 +1177,7 @@ function renderOrders(){
   tbody.innerHTML = db.orders.map(o => {
     const hasReport = db.reports.some(r => r.orderId === o.id);
     return '<tr>' +
-      '<td>' + fmtDate(o.date) + '</td>' +
+      '<td>' + fmtDate(o.date) + (o.time ? '<br><span class="tag">' + esc(o.time) + '</span>' : '') + '</td>' +
       '<td><b>' + esc(o.name) + '</b><br><span class="tag">' + esc(o.phone) + '</span></td>' +
       '<td>' + esc(o.location) + '</td>' +
       '<td>' + esc(o.brand || '-') + '<br><span class="tag">' + esc(o.capacity || '-') + '</span></td>' +
@@ -1185,7 +1217,7 @@ function renderReports(){
     const sent = !!r.sentToCustomer;
     const sentDate = r.sentAt ? String(r.sentAt).slice(0, 10) : '';
     return '<tr>' +
-      '<td>' + fmtDate(r.date) + '</td>' +
+      '<td>' + fmtDate(r.date) + (r.time ? '<br><span class="tag">' + esc(r.time) + '</span>' : '') + '</td>' +
       '<td><b>' + esc(o.name) + '</b><br><span class="tag">' + esc(o.phone) + '</span></td>' +
       '<td>' + esc(r.tech) + '</td>' +
       '<td>' + esc(r.work) + '</td>' +
@@ -1260,7 +1292,8 @@ function buildReminders(){
         capacity: o.capacity,
         cost: o.cost,
         status: o.status,
-        date: o.date
+        date: o.date,
+        time: o.time || ''
       });
     } else if(o.status === 'Selesai'){
       const rep = db.reports.find(r => r.orderId === o.id);
@@ -1274,7 +1307,8 @@ function buildReminders(){
           location: o.location,
           brand: o.brand,
           capacity: o.capacity,
-          lastService: refDate
+          lastService: refDate,
+          time: rep ? (rep.time || '') : (o.time || '')
         });
       }
     }
@@ -1308,7 +1342,7 @@ function renderReminders(){
           '📍 ' + esc(r.location) + '<br>' +
           '❄️ ' + esc(r.brand || '-') + ' — ' + esc(r.capacity || '-') + '<br>' +
           '💵 ' + fmtRp(r.cost) + ' · Status: <b>' + esc(r.status) + '</b><br>' +
-          '📅 Order: ' + fmtDate(r.date) +
+          '📅 Order: ' + fmtDateTime(r.date, r.time) +
         '</div>' +
         '<button class="btn wa sm" onclick="waFollowUp(\'' + r.orderId + '\')">💬 Kirim Reminder WA</button>' +
       '</div>';
@@ -1319,7 +1353,7 @@ function renderReminders(){
           '📱 <b>' + esc(r.phone) + '</b><br>' +
           '📍 ' + esc(r.location) + '<br>' +
           '❄️ ' + esc(r.brand || '-') + ' — ' + esc(r.capacity || '-') + '<br>' +
-          '📅 Service terakhir: ' + fmtDate(r.lastService) + ' (' + daysSince(r.lastService) + ' hari lalu)' +
+          '📅 Service terakhir: ' + fmtDateTime(r.lastService, r.time) + ' (' + daysSince(r.lastService) + ' hari lalu)' +
         '</div>' +
         '<button class="btn wa sm" onclick="waMaintenance(\'' + r.orderId + '\')">💬 Kirim Reminder WA</button>' +
       '</div>';
@@ -1340,7 +1374,7 @@ function waFollowUp(orderId){
     '📐 Kapasitas: ' + (o.capacity || '-') + '\n' +
     '📍 Lokasi: ' + o.location + '\n' +
     '💵 Biaya: ' + fmtRp(o.cost) + '\n' +
-    '📅 Tanggal Order: ' + fmtDate(o.date) + '\n' +
+    '📅 Tanggal Order: ' + fmtDate(o.date) + (o.time ? ' jam ' + o.time : '') + '\n' +
     '📌 Status: ' + o.status + '\n\n' +
     'Apakah jadwal kunjungan teknisi bisa kami atur? Mohon konfirmasinya ya 🙏\n\n' +
     'Terima kasih atas kepercayaan Anda.\n' +
@@ -1354,6 +1388,7 @@ function waMaintenance(orderId){
   if(!o) return;
   const rep = db.reports.find(r => r.orderId === o.id);
   const refDate = rep ? rep.date : o.date;
+  const refTime = rep ? (rep.time || '') : (o.time || '');
 
   const msg =
     'Halo Bapak/Ibu *' + o.name + '*,\n\n' +
@@ -1361,7 +1396,7 @@ function waMaintenance(orderId){
     'Sudah 3 bulan sejak terakhir kami melakukan cuci AC di:\n' +
     '📍 ' + o.location + '\n' +
     '❄️ ' + (o.brand || '-') + ' — ' + (o.capacity || '-') + '\n' +
-    '📅 ' + fmtDate(refDate) + '\n\n' +
+    '📅 ' + fmtDate(refDate) + (refTime ? ' jam ' + refTime : '') + '\n\n' +
     'Saatnya cuci AC lagi agar kinerja AC tetap optimal, dingin maksimal, dan hemat listrik 😊\n\n' +
     'Apakah Bapak/Ibu ingin menjadwalkan cuci AC bulan ini?\n\n' +
     'Terima kasih 🙏\n' +
@@ -1379,6 +1414,7 @@ function waMaintenance(orderId){
   saveDB();
 
   $('oDate').value = todayStr();
+  $('oTime').value = nowTimeStr();
   $('fDate').value = todayStr();
   renderAll();
 })();
