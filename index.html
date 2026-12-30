@@ -46,6 +46,8 @@
   .btn.pay{background:#16a34a;color:#fff}
   .btn.pay:hover{background:#15803d}
   .btn.danger{background:#fee2e2;color:#dc2626}
+  .btn.sent{background:#dcfce7;color:#15803d}
+  .btn:disabled{opacity:.8;cursor:not-allowed;filter:grayscale(.15)}
   .btn.sm{padding:6px 10px;font-size:11.5px;border-radius:7px}
   .btn.full{width:100%;margin-top:14px}
   .actions{display:flex;gap:10px;margin-top:14px}
@@ -61,7 +63,7 @@
   .pill.lunas{background:#dcfce7;color:#15803d}
   .pill.belum{background:#fee2e2;color:#b91c1c}
   .pill.in{background:#dcfce7;color:#15803d}
-  .pill.out{background:#fee2e2;color:#b91c1c}
+  .pill.out{background:#fee2e2;color:#dc2626}
   .empty{text-align:center;padding:26px 10px;color:#94a3b8;font-size:12.5px}
   .empty .big{font-size:30px;display:block;margin-bottom:6px}
   .modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center;z-index:100;padding:0}
@@ -131,7 +133,7 @@
         <div class="row">
           <div>
             <label>Nama Customer *</label>
-            <input id="oName" required placeholder="Budi Santoso">
+            <input id="oName" required placeholder="Imam Kurdawi">
           </div>
           <div>
             <label>No HP / WhatsApp *</label>
@@ -222,6 +224,7 @@
       <h2>🧾 Daftar Service Report</h2>
       <p style="font-size:11.5px;color:#64748b;margin-bottom:10px">
         Service report dibuat dari tombol <b>📝 Laporan</b> pada daftar orderan masuk.
+        Tombol <b>📤 Kirim ke WA</b> mengirim PDF laporan + jadwal cuci selanjutnya ke customer.
       </p>
       <div class="table-wrap">
         <table>
@@ -345,6 +348,7 @@
       </div>
       <button type="submit" class="btn primary full">💾 Simpan Service Report</button>
     </form>
+    <div id="reportSendWrap"></div>
   </div>
 </div>
 
@@ -383,6 +387,9 @@
     </form>
   </div>
 </div>
+
+<!-- Library PDF (gratis, client-side) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
 <script>
 /* ============================================================
@@ -436,6 +443,12 @@ function fmtDate(s){
   return d.toLocaleDateString('id-ID', {day:'2-digit', month:'short', year:'numeric'});
 }
 
+function fmtDateLong(s){
+  const d = new Date((s || todayStr()) + 'T00:00:00');
+  if(isNaN(d)) return s || '-';
+  return d.toLocaleDateString('id-ID', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+}
+
 function daysSince(s){
   if(!s) return 9999;
   const d = new Date(s + 'T00:00:00');
@@ -466,6 +479,18 @@ function openWA(phone, message){
   }
   const url = 'https://wa.me/' + p + '?text=' + encodeURIComponent(message);
   window.open(url, '_blank');
+}
+
+/* Tambah bulan dengan aman (hindari overflow tanggal, mis. 31 Jan + 1 bulan) */
+function addMonthsSafe(dateStr, months){
+  const d = new Date((dateStr || todayStr()) + 'T00:00:00');
+  if(isNaN(d)) return new Date();
+  const day = d.getDate();
+  d.setDate(1);
+  d.setMonth(d.getMonth() + months);
+  const last = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+  d.setDate(Math.min(day, last));
+  return d;
 }
 
 /* ---------- SINKRONISASI PEMBAYARAN ↔ KEUANGAN ---------- */
@@ -704,6 +729,16 @@ function openReportModal(orderId){
     $('rStatus').value = 'Selesai';
   }
 
+  // Tombol kirim PDF ke WA (di dalam modal)
+  const wrap = $('reportSendWrap');
+  if(!existing){
+    wrap.innerHTML = '';
+  } else if(existing.sentToCustomer){
+    wrap.innerHTML = '<button type="button" class="btn sent full" disabled>✅ Service Report Sudah Terkirim ke WA Customer</button>';
+  } else {
+    wrap.innerHTML = '<button type="button" class="btn wa full" onclick="sendReportFromModal()">📤 Kirim Service Report (PDF) ke WA Customer</button>';
+  }
+
   $('modalReport').classList.remove('hidden');
   document.body.style.overflow = 'hidden';
 }
@@ -713,7 +748,7 @@ function closeReportModal(){
   document.body.style.overflow = '';
 }
 
-$('reportForm').addEventListener('submit', e => {
+$('reportForm').addEventListener('submit', async e => {
   e.preventDefault();
 
   const orderId = $('rOrderId').value;
@@ -728,10 +763,13 @@ $('reportForm').addEventListener('submit', e => {
   };
 
   const idx = db.reports.findIndex(r => r.orderId === orderId);
+  let report;
   if(idx > -1){
     db.reports[idx] = Object.assign({}, db.reports[idx], payload);
+    report = db.reports[idx];
   } else {
-    db.reports.unshift(Object.assign({ id: uid(), orderId: orderId }, payload));
+    report = Object.assign({ id: uid(), orderId: orderId }, payload);
+    db.reports.unshift(report);
   }
 
   order.status = $('rStatus').value;
@@ -740,6 +778,12 @@ $('reportForm').addEventListener('submit', e => {
   closeReportModal();
   renderAll();
   alert('✅ Service report berhasil disimpan');
+
+  if(!report.sentToCustomer){
+    if(confirm('Kirim service report (PDF) ke WhatsApp customer sekarang?')){
+      await sendReportToWA(order.id);
+    }
+  }
 
   if(!order.paid){
     if(confirm('Order ini belum dibayar. Buka form pembayaran sekarang?')){
@@ -753,6 +797,246 @@ function deleteReport(orderId){
   db.reports = db.reports.filter(r => r.orderId !== orderId);
   saveDB();
   renderAll();
+}
+
+/* Kirim dari dalam modal (simpan perubahan dulu, lalu kirim) */
+function sendReportFromModal(){
+  const orderId = $('rOrderId').value;
+  const order = db.orders.find(o => o.id === orderId);
+  if(!order) return;
+
+  const idx = db.reports.findIndex(r => r.orderId === orderId);
+  if(idx === -1){
+    alert('Simpan service report terlebih dahulu.');
+    return;
+  }
+
+  db.reports[idx].tech = $('rTech').value.trim();
+  db.reports[idx].work = $('rWork').value.trim();
+  db.reports[idx].notes = $('rNotes').value.trim();
+  db.reports[idx].date = $('rDate').value || todayStr();
+  order.status = $('rStatus').value;
+
+  saveDB();
+  closeReportModal();
+  renderAll();
+  sendReportToWA(orderId);
+}
+
+/* ============================================================
+   PDF SERVICE REPORT + KIRIM KE WHATSAPP
+   ============================================================ */
+
+function reportNumber(r){
+  const d = String(r.date || todayStr()).replace(/-/g, '');
+  const tail = String(r.id || '0000').replace(/[^a-zA-Z0-9]/g, '').slice(-4).toUpperCase();
+  return 'SR-' + d + '-' + tail;
+}
+
+function pdfFilename(order, report){
+  const clean = s => String(s || '').replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '') || 'Customer';
+  return 'Service-Report-BTU-' + clean(order.name) + '-' + (report.date || todayStr()) + '.pdf';
+}
+
+function generateReportPDF(order, report){
+  if(!window.jspdf || !window.jspdf.jsPDF){
+    throw new Error('Library PDF belum termuat. Pastikan ada koneksi internet, lalu reload halaman.');
+  }
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ unit: 'mm', format: 'a4' });
+  const W = 210, M = 15;
+  let y = 0;
+
+  /* ---------- HEADER ---------- */
+  doc.setFillColor(30, 58, 138);       // biru tua
+  doc.rect(0, 0, W, 36, 'F');
+  doc.setFillColor(37, 99, 235);       // aksen biru
+  doc.rect(0, 36, W, 2, 'F');
+
+  doc.setTextColor(255, 255, 255);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(17);
+  doc.text('BERKAH TEKNIK UTAMA', M, 15);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(9);
+  doc.text('Jasa Cuci AC  |  Amanah, Rapi, dan Jujur', M, 22);
+
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(12);
+  doc.text('SERVICE REPORT', W - M, 15, { align: 'right' });
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.text('No. ' + reportNumber(report), W - M, 22, { align: 'right' });
+
+  y = 48;
+
+  function ensureSpace(need){
+    if(y + need > 272){
+      doc.addPage();
+      y = 22;
+    }
+  }
+
+  function section(title){
+    ensureSpace(16);
+    doc.setFillColor(239, 246, 255);
+    doc.rect(M, y, W - 2*M, 7.5, 'F');
+    doc.setTextColor(30, 64, 175);
+    doc.setFont('helvetica', 'bold');
+    doc.setFontSize(9.5);
+    doc.text(title, M + 4, y + 5.2);
+    y += 12.5;
+  }
+
+  function kv(label, value, boldValue){
+    ensureSpace(10);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(9.5);
+    doc.setTextColor(100, 116, 139);
+    doc.text(label, M + 4, y);
+    doc.setTextColor(15, 23, 42);
+    doc.setFont('helvetica', boldValue ? 'bold' : 'normal');
+    const lines = doc.splitTextToSize(String(value == null || value === '' ? '-' : value), 112);
+    doc.text(lines, M + 48, y, { lineHeightFactor: 1.35 });
+    y += Math.max(1, lines.length) * 4.7 + 2.3;
+  }
+
+  /* ---------- INFORMASI CUSTOMER ---------- */
+  section('INFORMASI CUSTOMER');
+  kv('Nama Customer', order.name, true);
+  kv('No. HP / WhatsApp', order.phone);
+  kv('Lokasi / Alamat', order.location);
+  kv('Merk / Kapasitas AC', (order.brand || '-') + ' — ' + (order.capacity || '-'));
+
+  /* ---------- DETAIL SERVICE ---------- */
+  section('DETAIL SERVICE');
+  kv('Tanggal Service', fmtDateLong(report.date));
+  kv('Teknisi', report.tech || '-', true);
+  kv('Pekerjaan', report.work || '-');
+  kv('Catatan', report.notes || '-');
+
+  /* ---------- BIAYA ---------- */
+  section('BIAYA & PEMBAYARAN');
+  kv('Biaya Jasa', fmtRp(order.cost), true);
+  kv('Status Pembayaran', order.paid ? 'LUNAS' : 'BELUM BAYAR', true);
+  if(order.paid){
+    kv('Metode Pembayaran', order.paymentMethod || 'Cash');
+  }
+
+  /* ---------- JADWAL CUCI SELANJUTNYA ---------- */
+  ensureSpace(42);
+  y += 3;
+
+  const nextDate = addMonthsSafe(report.date, 3);
+  const nextStr = nextDate.toLocaleDateString('id-ID', {
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric'
+  });
+
+  doc.setFillColor(254, 243, 199);     // kuning muda
+  doc.rect(M, y, W - 2*M, 32, 'F');
+  doc.setDrawColor(245, 158, 11);
+  doc.setLineWidth(0.5);
+  doc.rect(M, y, W - 2*M, 32, 'S');
+
+  doc.setTextColor(146, 64, 14);
+  doc.setFont('helvetica', 'bold');
+  doc.setFontSize(9.5);
+  doc.text('JADWAL CUCI AC SELANJUTNYA', M + 6, y + 8.5);
+
+  doc.setFontSize(16);
+  doc.setTextColor(180, 83, 9);
+  doc.text(nextStr, M + 6, y + 18);
+
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8.5);
+  doc.setTextColor(133, 77, 14);
+  doc.text('Disarankan 3 bulan setelah service terakhir. Hubungi kami untuk penjadwalan.', M + 6, y + 26);
+
+  /* ---------- FOOTER ---------- */
+  const footY = 283;
+  doc.setDrawColor(226, 232, 240);
+  doc.setLineWidth(0.3);
+  doc.line(M, footY - 7, W - M, footY - 7);
+
+  doc.setTextColor(100, 116, 139);
+  doc.setFont('helvetica', 'normal');
+  doc.setFontSize(8);
+  doc.text('Terima kasih atas kepercayaan Anda.', M, footY);
+  doc.text('Dokumen dibuat otomatis oleh Sistem Digital Berkah Teknik Utama', W - M, footY, { align: 'right' });
+
+  return doc.output('blob');
+}
+
+function downloadBlob(blob, filename){
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 4000);
+}
+
+function markReportSent(report){
+  report.sentToCustomer = true;
+  report.sentAt = new Date().toISOString();
+  saveDB();
+  renderReports();
+}
+
+async function sendReportToWA(orderId){
+  const order = db.orders.find(o => o.id === orderId);
+  const report = db.reports.find(r => r.orderId === orderId);
+  if(!order || !report){ alert('Service report tidak ditemukan.'); return; }
+  if(report.sentToCustomer){ alert('Service report ini sudah terkirim ke customer.'); return; }
+
+  const phone = normalizePhone(order.phone);
+  if(phone.length < 10){ alert('Nomor HP customer tidak valid. Periksa kembali.'); return; }
+
+  let blob;
+  try{
+    blob = generateReportPDF(order, report);
+  }catch(err){
+    alert('❌ Gagal membuat PDF: ' + err.message);
+    return;
+  }
+
+  const filename = pdfFilename(order, report);
+  const caption =
+    'Halo, Bapak / Ibu ' + order.name + ' berikut kami kirimkan service report kunjungan kami. ' +
+    'Terima kasih atas kepercayaan Bapak / Ibu ' + order.name + ' memilih jasa cuci AC Berkah Teknik Utama. ' +
+    'Amanah, Rapi, dan Jujur.';
+
+  const isMobile = /Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+  const file = new File([blob], filename, { type: 'application/pdf' });
+
+  /* --- Mobile: Web Share API (PDF + caption langsung ke WhatsApp) --- */
+  if(isMobile && navigator.canShare && navigator.canShare({ files: [file] })){
+    try{
+      await navigator.share({ files: [file], text: caption, title: filename });
+      markReportSent(report);
+      return;
+    }catch(err){
+      if(err && err.name === 'AbortError'){
+        // dibatalkan user → jangan tandai terkirim
+        return;
+      }
+      // error lain → lanjut fallback
+    }
+  }
+
+  /* --- Fallback (desktop / browser tanpa Web Share) --- */
+  downloadBlob(blob, filename);
+  window.open('https://wa.me/' + phone + '?text=' + encodeURIComponent(caption), '_blank');
+
+  setTimeout(() => {
+    if(confirm('PDF "' + filename + '" sudah terunduh.\n\nSudah kirim PDF + pesan ke WhatsApp customer?\nKlik OK untuk menandai service report sebagai TERKIRIM.')){
+      markReportSent(report);
+    }
+  }, 900);
 }
 
 /* ============================================================
@@ -898,6 +1182,8 @@ function renderReports(){
   tbody.innerHTML = db.reports.map(r => {
     const o = db.orders.find(x => x.id === r.orderId);
     if(!o) return '';
+    const sent = !!r.sentToCustomer;
+    const sentDate = r.sentAt ? String(r.sentAt).slice(0, 10) : '';
     return '<tr>' +
       '<td>' + fmtDate(r.date) + '</td>' +
       '<td><b>' + esc(o.name) + '</b><br><span class="tag">' + esc(o.phone) + '</span></td>' +
@@ -905,8 +1191,14 @@ function renderReports(){
       '<td>' + esc(r.work) + '</td>' +
       '<td>' + esc(r.notes || '-') + '</td>' +
       '<td>' +
-        '<button class="btn ghost sm" onclick="openReportModal(\'' + o.id + '\')">✏️</button> ' +
-        '<button class="btn danger sm" onclick="deleteReport(\'' + o.id + '\')">🗑️</button>' +
+        '<div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center">' +
+          (sent
+            ? '<button class="btn sent sm" disabled title="Terkirim ' + (sentDate ? fmtDate(sentDate) : '') + '">✅ Terkirim</button>'
+            : '<button class="btn wa sm" onclick="sendReportToWA(\'' + o.id + '\')">📤 Kirim ke WA</button>') +
+          '<button class="btn ghost sm" onclick="openReportModal(\'' + o.id + '\')">✏️</button>' +
+          '<button class="btn danger sm" onclick="deleteReport(\'' + o.id + '\')">🗑️</button>' +
+        '</div>' +
+        (sent && sentDate ? '<div class="tag" style="margin-top:4px">Dikirim ' + fmtDate(sentDate) + '</div>' : '') +
       '</td>' +
     '</tr>';
   }).join('');
