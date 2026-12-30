@@ -886,7 +886,7 @@ function buildReportMessage(order, report){
   const nextDate = addMonthsSafe(report.date, 3);
   const nextStr = nextDate.toLocaleDateString('id-ID', {
     weekday:'long', day:'numeric', month:'long', year:'numeric'
-  }) + (report.time ? ' · ' + report.time : '');
+  });
 
   const lines = [
     'Halo, Bapak / Ibu ' + order.name + ' berikut kami kirimkan service report kunjungan kami.',
@@ -894,19 +894,16 @@ function buildReportMessage(order, report){
     '🧾 *SERVICE REPORT — BERKAH TEKNIK UTAMA*',
     'No. ' + reportNumber(report),
     '',
-    '👤 Customer: ' + order.name,
-    '📱 No. HP: ' + order.phone,
     '📍 Lokasi: ' + order.location,
     '❄️ AC: ' + (order.brand || '-') + ' — ' + (order.capacity || '-'),
     '',
     '📅 Tanggal Service: ' + fmtDateLong(report.date),
     '🕒 Jam Service: ' + (report.time || '-'),
-    '👨🔧 Teknisi: ' + (report.tech || '-'),
+    '👨‍🔧 Teknisi: ' + (report.tech || '-'),
     '🛠️ Pekerjaan: ' + (report.work || '-'),
     '📝 Catatan: ' + (report.notes || '-'),
     '',
     '💵 Biaya: ' + fmtRp(order.cost),
-    '✅ Pembayaran: ' + (order.paid ? 'LUNAS' + (order.paymentMethod ? ' (' + order.paymentMethod + ')' : '') : 'BELUM BAYAR'),
     '',
     '📆 *Jadwal Cuci AC Selanjutnya:*',
     nextStr,
