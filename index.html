@@ -43,6 +43,8 @@
   .btn.ghost:hover{background:#e2e8f0}
   .btn.wa{background:#22c55e;color:#fff}
   .btn.wa:hover{background:#16a34a}
+  .btn.pay{background:#16a34a;color:#fff}
+  .btn.pay:hover{background:#15803d}
   .btn.danger{background:#fee2e2;color:#dc2626}
   .btn.sm{padding:6px 10px;font-size:11.5px;border-radius:7px}
   .btn.full{width:100%;margin-top:14px}
@@ -284,7 +286,7 @@
       </div>
       <div id="finEmpty" class="empty hidden"><span class="big">💸</span>Belum ada transaksi</div>
       <p style="font-size:11px;color:#94a3b8;margin-top:10px">
-        ℹ️ Pemasukan otomatis diambil dari orderan dengan status <b>Sudah Bayar</b>.
+        ℹ️ Pembayaran order otomatis tercatat di sini saat order ditandai <b>Lunas</b> (tombol 💵 Bayar di daftar order).
       </p>
     </div>
   </section>
@@ -342,6 +344,42 @@
         </div>
       </div>
       <button type="submit" class="btn primary full">💾 Simpan Service Report</button>
+    </form>
+  </div>
+</div>
+
+<!-- ============ MODAL PEMBAYARAN ============ -->
+<div id="modalPay" class="modal hidden">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>💵 Pembayaran Order</h3>
+      <button type="button" onclick="closePayModal()">✕</button>
+    </div>
+    <div class="order-info" id="payOrderInfo"></div>
+    <form id="payForm">
+      <input type="hidden" id="pOrderId">
+      <div class="row">
+        <div>
+          <label>Metode Pembayaran</label>
+          <select id="pMethod">
+            <option value="Cash">Cash</option>
+            <option value="Transfer Bank">Transfer Bank</option>
+            <option value="QRIS">QRIS</option>
+            <option value="Lainnya">Lainnya</option>
+          </select>
+        </div>
+        <div>
+          <label>Tanggal Bayar *</label>
+          <input id="pDate" type="date" required>
+        </div>
+      </div>
+      <label>Jumlah Bayar (Rp) *</label>
+      <input id="pAmount" type="number" min="0" required>
+      <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:600;font-size:12.5px;color:#334155;cursor:pointer">
+        <input type="checkbox" id="pFinish" style="width:auto;accent-color:#2563eb">
+        Tandai order sebagai <b>Selesai</b>
+      </label>
+      <button type="submit" class="btn pay full">✅ Konfirmasi Pembayaran</button>
     </form>
   </div>
 </div>
@@ -411,7 +449,6 @@ function esc(s){
     .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
 }
 
-/* Normalisasi nomor HP ke format internasional 62 */
 function normalizePhone(p){
   let d = String(p || '').replace(/\D/g, '');
   if(!d) return '';
@@ -421,7 +458,6 @@ function normalizePhone(p){
   return '62' + d;
 }
 
-/* Buka WhatsApp (gratis via wa.me) */
 function openWA(phone, message){
   const p = normalizePhone(phone);
   if(p.length < 10){
@@ -430,6 +466,43 @@ function openWA(phone, message){
   }
   const url = 'https://wa.me/' + p + '?text=' + encodeURIComponent(message);
   window.open(url, '_blank');
+}
+
+/* ---------- SINKRONISASI PEMBAYARAN ↔ KEUANGAN ---------- */
+function syncPaymentRecord(order){
+  if(!order) return;
+  const idx = db.finances.findIndex(f => f.orderId === order.id);
+
+  if(order.paid){
+    const amount = Number(order.cost) || 0;
+    const desc = 'Pembayaran Order — ' + order.name + ' (' + (order.brand || 'AC') + ')';
+    const date = order.paidDate || order.date || todayStr();
+    const method = order.paymentMethod || 'Cash';
+
+    if(idx > -1){
+      db.finances[idx].amount = amount;
+      db.finances[idx].desc = desc;
+      db.finances[idx].date = date;
+      db.finances[idx].method = method;
+    } else {
+      db.finances.unshift({
+        id: uid(),
+        orderId: order.id,
+        type: 'in',
+        amount: amount,
+        desc: desc,
+        date: date,
+        method: method,
+        auto: true
+      });
+    }
+  } else {
+    if(idx > -1) db.finances.splice(idx, 1);
+  }
+}
+
+function syncAllPayments(){
+  db.orders.forEach(o => syncPaymentRecord(o));
 }
 
 /* ---------- TAB NAVIGASI ---------- */
@@ -466,15 +539,30 @@ orderForm.addEventListener('submit', e => {
     notes: $('oNotes').value.trim()
   };
 
+  let target;
   if(id){
     const idx = db.orders.findIndex(o => o.id === id);
-    if(idx > -1) db.orders[idx] = Object.assign({}, db.orders[idx], data);
+    if(idx > -1){
+      target = Object.assign({}, db.orders[idx], data);
+      db.orders[idx] = target;
+    }
   } else {
-    db.orders.unshift(Object.assign({ id: uid(), createdAt: Date.now() }, data));
+    target = Object.assign({ id: uid(), createdAt: Date.now() }, data);
+    db.orders.unshift(target);
+  }
+
+  if(target){
+    if(target.paid){
+      if(!target.paidDate) target.paidDate = todayStr();
+      if(!target.paymentMethod) target.paymentMethod = 'Cash';
+    } else {
+      delete target.paidDate;
+      delete target.paymentMethod;
+    }
+    syncPaymentRecord(target);
   }
 
   saveDB();
-  resetOrderForm();
   renderAll();
   alert(id ? '✅ Order berhasil diperbarui' : '✅ Order berhasil disimpan');
 });
@@ -509,9 +597,77 @@ function editOrder(id){
 }
 
 function deleteOrder(id){
-  if(!confirm('Hapus order ini? Service report terkait juga akan dihapus.')) return;
+  if(!confirm('Hapus order ini? Service report dan catatan pembayaran terkait juga akan dihapus.')) return;
   db.orders = db.orders.filter(o => o.id !== id);
   db.reports = db.reports.filter(r => r.orderId !== id);
+  db.finances = db.finances.filter(f => f.orderId !== id);
+  saveDB();
+  renderAll();
+}
+
+/* ============================================================
+   PEMBAYARAN (LINK KE KEUANGAN)
+   ============================================================ */
+
+function payOrder(orderId){
+  const o = db.orders.find(x => x.id === orderId);
+  if(!o) return;
+  if(o.paid){
+    alert('Order ini sudah lunas.');
+    return;
+  }
+
+  $('pOrderId').value = o.id;
+  $('payOrderInfo').innerHTML =
+    '<b>' + esc(o.name) + '</b><br>' +
+    '📱 ' + esc(o.phone) + '<br>' +
+    '📍 ' + esc(o.location) + '<br>' +
+    '❄️ ' + esc(o.brand || '-') + ' — ' + esc(o.capacity || '-') + '<br>' +
+    '💵 Biaya Order: ' + fmtRp(o.cost);
+
+  $('pMethod').value = o.paymentMethod || 'Cash';
+  $('pDate').value = todayStr();
+  $('pAmount').value = o.cost;
+  $('pFinish').checked = (o.status !== 'Selesai');
+
+  $('modalPay').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+}
+
+function closePayModal(){
+  $('modalPay').classList.add('hidden');
+  document.body.style.overflow = '';
+}
+
+$('payForm').addEventListener('submit', e => {
+  e.preventDefault();
+
+  const id = $('pOrderId').value;
+  const o = db.orders.find(x => x.id === id);
+  if(!o) return;
+
+  const amount = Number($('pAmount').value) || 0;
+  o.cost = amount;
+  o.paid = true;
+  o.paidDate = $('pDate').value || todayStr();
+  o.paymentMethod = $('pMethod').value;
+  if($('pFinish').checked) o.status = 'Selesai';
+
+  syncPaymentRecord(o);
+  saveDB();
+  closePayModal();
+  renderAll();
+  alert('✅ Pembayaran berhasil dicatat di Keuangan');
+});
+
+function unpayOrder(orderId){
+  const o = db.orders.find(x => x.id === orderId);
+  if(!o) return;
+  if(!confirm('Batalkan pembayaran order ini? Catatan pemasukan di Keuangan akan dihapus.')) return;
+  o.paid = false;
+  delete o.paidDate;
+  delete o.paymentMethod;
+  syncPaymentRecord(o);
   saveDB();
   renderAll();
 }
@@ -530,7 +686,8 @@ function openReportModal(orderId){
     '📱 ' + esc(o.phone) + '<br>' +
     '📍 ' + esc(o.location) + '<br>' +
     '❄️ ' + esc(o.brand || '-') + ' — ' + esc(o.capacity || '-') + '<br>' +
-    '💵 Biaya: ' + fmtRp(o.cost);
+    '💵 Biaya: ' + fmtRp(o.cost) +
+    ' · ' + (o.paid ? '<span style="color:#15803d;font-weight:700">Lunas</span>' : '<span style="color:#b91c1c;font-weight:700">Belum Bayar</span>');
 
   const existing = db.reports.find(r => r.orderId === o.id);
   if(existing){
@@ -583,6 +740,12 @@ $('reportForm').addEventListener('submit', e => {
   closeReportModal();
   renderAll();
   alert('✅ Service report berhasil disimpan');
+
+  if(!order.paid){
+    if(confirm('Order ini belum dibayar. Buka form pembayaran sekarang?')){
+      payOrder(order.id);
+    }
+  }
 });
 
 function deleteReport(orderId){
@@ -621,9 +784,6 @@ function deleteFinance(id){
 
 function getFinanceSummary(){
   let inTotal = 0, outTotal = 0;
-  // Pemasukan dari order yang sudah bayar
-  db.orders.forEach(o => { if(o.paid) inTotal += Number(o.cost) || 0; });
-  // Transaksi manual
   db.finances.forEach(f => {
     if(f.type === 'in') inTotal += Number(f.amount) || 0;
     else outTotal += Number(f.amount) || 0;
@@ -660,7 +820,6 @@ function renderDashboard(){
   $('sumBal').textContent = fmtRp(sum.balance);
   $('sumBal').style.color = sum.balance >= 0 ? '#16a34a' : '#dc2626';
 
-  // Banner reminder
   const remCount = buildReminders().length;
   const banner = $('dashBanner');
   if(remCount > 0){
@@ -669,19 +828,19 @@ function renderDashboard(){
     banner.innerHTML = '<div class="banner ok">✅ Tidak ada reminder yang tertunda. Semua pelanggan sudah di-follow up.</div>';
   }
 
-  // Order terbaru
   const recent = db.orders.slice(0, 5);
   const wrap = $('dashRecent');
   if(recent.length === 0){
     wrap.innerHTML = '<div class="empty"><span class="big">📭</span>Belum ada orderan</div>';
   } else {
-    wrap.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Tgl</th><th>Customer</th><th>AC</th><th>Biaya</th><th>Status</th></tr></thead><tbody>' +
+    wrap.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Tgl</th><th>Customer</th><th>AC</th><th>Biaya</th><th>Status</th><th>Bayar</th></tr></thead><tbody>' +
       recent.map(o => '<tr>' +
         '<td>' + fmtDate(o.date) + '</td>' +
         '<td><b>' + esc(o.name) + '</b><br><span class="tag">' + esc(o.phone) + '</span></td>' +
         '<td>' + esc(o.brand || '-') + '<br><span class="tag">' + esc(o.capacity || '-') + '</span></td>' +
         '<td>' + fmtRp(o.cost) + '</td>' +
         '<td><span class="pill ' + o.status.toLowerCase() + '">' + o.status + '</span></td>' +
+        '<td><span class="pill ' + (o.paid ? 'lunas' : 'belum') + '">' + (o.paid ? 'Lunas' : 'Belum') + '</span></td>' +
       '</tr>').join('') +
       '</tbody></table></div>';
   }
@@ -712,6 +871,9 @@ function renderOrders(){
       '<td>' +
         '<div style="display:flex;gap:5px;flex-wrap:wrap">' +
           '<button class="btn wa sm" title="Kirim WhatsApp" onclick="waFollowUp(\'' + o.id + '\')">💬 WA</button>' +
+          (o.paid
+            ? '<button class="btn ghost sm" title="Batalkan pembayaran" onclick="unpayOrder(\'' + o.id + '\')">↩️ Batal Bayar</button>'
+            : '<button class="btn pay sm" title="Catat pembayaran" onclick="payOrder(\'' + o.id + '\')">💵 Bayar</button>') +
           '<button class="btn primary sm" title="Service Report" onclick="openReportModal(\'' + o.id + '\')">' + (hasReport ? '📝 Edit Laporan' : '📝 Laporan') + '</button>' +
           '<button class="btn ghost sm" onclick="editOrder(\'' + o.id + '\')">✏️</button>' +
           '<button class="btn danger sm" onclick="deleteOrder(\'' + o.id + '\')">🗑️</button>' +
@@ -758,31 +920,7 @@ function renderFinance(){
   $('finBal').textContent = fmtRp(sum.balance);
   $('finBal').style.color = sum.balance >= 0 ? '#16a34a' : '#dc2626';
 
-  // Gabungkan transaksi: order lunas + manual
-  const tx = [];
-  db.orders.forEach(o => {
-    if(o.paid){
-      tx.push({
-        date: o.date,
-        type: 'in',
-        desc: 'Order — ' + o.name + ' (' + (o.brand || 'AC') + ')',
-        amount: Number(o.cost) || 0,
-        manual: false
-      });
-    }
-  });
-  db.finances.forEach(f => {
-    tx.push({
-      date: f.date,
-      type: f.type,
-      desc: f.desc,
-      amount: Number(f.amount) || 0,
-      manual: true,
-      id: f.id
-    });
-  });
-
-  tx.sort((a,b) => (b.date || '').localeCompare(a.date || ''));
+  const tx = db.finances.slice().sort((a,b) => (b.date || '').localeCompare(a.date || ''));
 
   $('finCount').textContent = tx.length;
 
@@ -796,16 +934,20 @@ function renderFinance(){
   }
   empty.classList.add('hidden');
 
-  tbody.innerHTML = tx.map(t => {
+  tbody.innerHTML = tx.map(f => {
+    const linked = !!f.orderId;
     return '<tr>' +
-      '<td>' + fmtDate(t.date) + '</td>' +
-      '<td><span class="pill ' + t.type + '">' + (t.type === 'in' ? 'Masuk' : 'Keluar') + '</span></td>' +
-      '<td>' + esc(t.desc) + (t.manual ? '' : ' <span class="tag">(otomatis)</span>') + '</td>' +
-      '<td style="font-weight:700;color:' + (t.type === 'in' ? '#16a34a' : '#dc2626') + '">' +
-        (t.type === 'in' ? '+' : '−') + ' ' + fmtRp(t.amount) + '</td>' +
-      '<td>' + (t.manual
-        ? '<button class="btn danger sm" onclick="deleteFinance(\'' + t.id + '\')">🗑️</button>'
-        : '<span class="tag">—</span>') + '</td>' +
+      '<td>' + fmtDate(f.date) + '</td>' +
+      '<td><span class="pill ' + f.type + '">' + (f.type === 'in' ? 'Masuk' : 'Keluar') + '</span></td>' +
+      '<td>' + esc(f.desc) +
+        (f.method ? ' <span class="tag">· ' + esc(f.method) + '</span>' : '') +
+        (linked ? ' <span class="tag">(dari order)</span>' : '') +
+      '</td>' +
+      '<td style="font-weight:700;color:' + (f.type === 'in' ? '#16a34a' : '#dc2626') + '">' +
+        (f.type === 'in' ? '+' : '−') + ' ' + fmtRp(f.amount) + '</td>' +
+      '<td>' + (linked
+        ? '<button class="btn ghost sm" title="Batalkan pembayaran order" onclick="unpayOrder(\'' + f.orderId + '\')">↩️ Batalkan</button>'
+        : '<button class="btn danger sm" onclick="deleteFinance(\'' + f.id + '\')">🗑️</button>') + '</td>' +
     '</tr>';
   }).join('');
 }
@@ -940,6 +1082,10 @@ function waMaintenance(orderId){
    INISIALISASI
    ============================================================ */
 (function init(){
+  db = loadDB();
+  syncAllPayments(); // migrasi data lama: order lunas → catatan keuangan
+  saveDB();
+
   $('oDate').value = todayStr();
   $('fDate').value = todayStr();
   renderAll();
@@ -949,12 +1095,9 @@ function waMaintenance(orderId){
 $('modalReport').addEventListener('click', e => {
   if(e.target.id === 'modalReport') closeReportModal();
 });
-
-// Save otomatis tanggal default saat reset form
-const origResetOrderForm = resetOrderForm;
-resetOrderForm = function(){
-  origResetOrderForm();
-};
+$('modalPay').addEventListener('click', e => {
+  if(e.target.id === 'modalPay') closePayModal();
+});
 </script>
 </body>
 </html>
