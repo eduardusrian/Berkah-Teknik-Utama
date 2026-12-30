@@ -1,0 +1,960 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Berkah Teknik Utama — Sistem Digital</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:#f1f5f9;color:#0f172a;padding-bottom:90px}
+  header{background:linear-gradient(135deg,#1e3a8a,#2563eb);color:#fff;padding:14px 16px;position:sticky;top:0;z-index:40;box-shadow:0 2px 12px rgba(0,0,0,.18)}
+  header h1{font-size:18px;letter-spacing:.3px}
+  header p{font-size:11px;opacity:.85;margin-top:2px}
+  nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;border-top:1px solid #e2e8f0;z-index:45;overflow-x:auto}
+  nav button{flex:1;min-width:78px;border:0;background:#fff;padding:9px 4px 8px;font-size:11px;color:#64748b;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:3px;font-weight:600;position:relative}
+  nav button .ic{font-size:17px}
+  nav button.active{color:#2563eb}
+  nav button.active::before{content:'';position:absolute;top:0;left:16%;right:16%;height:3px;background:#2563eb;border-radius:0 0 4px 4px}
+  .badge{background:#ef4444;color:#fff;border-radius:99px;font-size:9px;padding:1px 5px;position:absolute;top:4px;right:14px}
+  .hidden{display:none!important}
+  main{padding:14px;max-width:1100px;margin:0 auto}
+  section{display:none}
+  section.active{display:block}
+  .card{background:#fff;border-radius:14px;padding:14px;box-shadow:0 1px 3px rgba(15,23,42,.08);margin-bottom:14px}
+  .card h2{font-size:14px;margin-bottom:10px;color:#1e293b;display:flex;align-items:center;gap:6px}
+  .stats{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;margin-bottom:14px}
+  .stat{background:#fff;border-radius:14px;padding:12px;box-shadow:0 1px 3px rgba(15,23,42,.08)}
+  .stat .lbl{font-size:10.5px;color:#64748b;text-transform:uppercase;letter-spacing:.4px;font-weight:700}
+  .stat .val{font-size:19px;font-weight:800;margin-top:4px;color:#0f172a}
+  .stat.blue .val{color:#2563eb}
+  .stat.green .val{color:#16a34a}
+  .stat.red .val{color:#dc2626}
+  .stat.amber .val{color:#d97706}
+  form label{display:block;font-size:11.5px;font-weight:700;color:#475569;margin:9px 0 4px}
+  input,select,textarea{width:100%;padding:10px 11px;border:1.5px solid #e2e8f0;border-radius:9px;font-size:13.5px;font-family:inherit;background:#f8fafc;outline:none;transition:.15s}
+  input:focus,select:focus,textarea:focus{border-color:#2563eb;background:#fff;box-shadow:0 0 0 3px rgba(37,99,235,.12)}
+  textarea{resize:vertical;min-height:60px}
+  .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px}
+  .btn{border:0;border-radius:9px;padding:11px 14px;font-size:13px;font-weight:700;cursor:pointer;font-family:inherit;transition:.15s;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+  .btn.primary{background:#2563eb;color:#fff}
+  .btn.primary:hover{background:#1d4ed8}
+  .btn.ghost{background:#f1f5f9;color:#475569}
+  .btn.ghost:hover{background:#e2e8f0}
+  .btn.wa{background:#22c55e;color:#fff}
+  .btn.wa:hover{background:#16a34a}
+  .btn.danger{background:#fee2e2;color:#dc2626}
+  .btn.sm{padding:6px 10px;font-size:11.5px;border-radius:7px}
+  .btn.full{width:100%;margin-top:14px}
+  .actions{display:flex;gap:10px;margin-top:14px}
+  .table-wrap{overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{width:100%;border-collapse:collapse;font-size:12.5px;min-width:640px}
+  th{background:#f8fafc;text-align:left;padding:9px 10px;font-size:10.5px;text-transform:uppercase;letter-spacing:.4px;color:#64748b;font-weight:800;white-space:nowrap;border-bottom:1px solid #e2e8f0}
+  td{padding:9px 10px;border-bottom:1px solid #f1f5f9;vertical-align:middle}
+  tr:last-child td{border-bottom:0}
+  .pill{display:inline-block;padding:3px 9px;border-radius:99px;font-size:10.5px;font-weight:800;white-space:nowrap}
+  .pill.menunggu{background:#fef3c7;color:#b45309}
+  .pill.proses{background:#dbeafe;color:#1d4ed8}
+  .pill.selesai{background:#dcfce7;color:#15803d}
+  .pill.lunas{background:#dcfce7;color:#15803d}
+  .pill.belum{background:#fee2e2;color:#b91c1c}
+  .pill.in{background:#dcfce7;color:#15803d}
+  .pill.out{background:#fee2e2;color:#b91c1c}
+  .empty{text-align:center;padding:26px 10px;color:#94a3b8;font-size:12.5px}
+  .empty .big{font-size:30px;display:block;margin-bottom:6px}
+  .modal{position:fixed;inset:0;background:rgba(15,23,42,.55);display:flex;align-items:flex-end;justify-content:center;z-index:100;padding:0}
+  .modal-box{background:#fff;width:100%;max-width:520px;border-radius:18px 18px 0 0;padding:16px;max-height:92vh;overflow-y:auto;animation:up .22s ease}
+  @keyframes up{from{transform:translateY(40px);opacity:.5}to{transform:translateY(0);opacity:1}}
+  .modal-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .modal-head h3{font-size:15px}
+  .modal-head button{border:0;background:#f1f5f9;width:30px;height:30px;border-radius:8px;font-size:15px;cursor:pointer;color:#475569}
+  .order-info{background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:10px;font-size:12px;line-height:1.6;margin-bottom:6px}
+  .order-info b{color:#1e40af}
+  .rem-item{background:#fff;border-radius:12px;padding:12px;box-shadow:0 1px 3px rgba(15,23,42,.08);margin-bottom:10px;border-left:4px solid #f59e0b}
+  .rem-item.maint{border-left-color:#22c55e}
+  .rem-item h4{font-size:13.5px;margin-bottom:3px}
+  .rem-item .meta{font-size:11.5px;color:#64748b;line-height:1.5;margin-bottom:8px}
+  .rem-item .meta b{color:#334155}
+  .banner{background:#fef3c7;border:1px solid #fde68a;color:#92400e;border-radius:10px;padding:10px 12px;font-size:12px;font-weight:600;margin-bottom:12px;display:flex;gap:8px;align-items:center}
+  .banner.ok{background:#dcfce7;border-color:#bbf7d0;color:#166534}
+  .sum-row{display:flex;justify-content:space-between;padding:7px 0;font-size:13px;border-bottom:1px dashed #e2e8f0}
+  .sum-row:last-child{border:0;font-weight:800;font-size:14px;padding-top:10px}
+  .sum-row span:last-child{font-weight:700}
+  .tag{font-size:10px;color:#94a3b8;font-weight:600}
+  @media(min-width:640px){
+    .stats{grid-template-columns:repeat(4,1fr)}
+    .modal{align-items:center}
+    .modal-box{border-radius:18px;max-height:88vh}
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>❄️ Berkah Teknik Utama</h1>
+  <p>Sistem Digital Jasa Cuci AC</p>
+</header>
+
+<main>
+
+  <!-- ============ DASHBOARD ============ -->
+  <section id="tab-dashboard" class="active">
+    <div id="dashBanner"></div>
+    <div class="stats">
+      <div class="stat blue"><div class="lbl">Total Order</div><div class="val" id="stOrders">0</div></div>
+      <div class="stat amber"><div class="lbl">Belum Selesai</div><div class="val" id="stPending">0</div></div>
+      <div class="stat green"><div class="lbl">Saldo Masuk</div><div class="val" id="stIn">Rp 0</div></div>
+      <div class="stat red"><div class="lbl">Saldo Keluar</div><div class="val" id="stOut">Rp 0</div></div>
+    </div>
+
+    <div class="card">
+      <h2>💰 Ringkasan Saldo</h2>
+      <div class="sum-row"><span>Total Pemasukan</span><span id="sumIn" style="color:#16a34a">Rp 0</span></div>
+      <div class="sum-row"><span>Total Pengeluaran</span><span id="sumOut" style="color:#dc2626">Rp 0</span></div>
+      <div class="sum-row"><span>Saldo Akhir</span><span id="sumBal">Rp 0</span></div>
+    </div>
+
+    <div class="card">
+      <h2>📋 Order Terbaru</h2>
+      <div id="dashRecent"></div>
+    </div>
+  </section>
+
+  <!-- ============ ORDER MASUK ============ -->
+  <section id="tab-orders">
+    <div class="card">
+      <h2 id="orderFormTitle">➕ Input Orderan Masuk</h2>
+      <form id="orderForm">
+        <input type="hidden" id="oId">
+        <div class="row">
+          <div>
+            <label>Nama Customer *</label>
+            <input id="oName" required placeholder="Budi Santoso">
+          </div>
+          <div>
+            <label>No HP / WhatsApp *</label>
+            <input id="oPhone" required inputmode="tel" placeholder="0812xxxxxxx">
+          </div>
+        </div>
+        <label>Lokasi / Alamat *</label>
+        <input id="oLocation" required placeholder="Jl. Melati No. 5, RT 02/RW 03">
+
+        <div class="row3">
+          <div>
+            <label>Merk AC</label>
+            <input id="oBrand" list="brandList" placeholder="Daikin">
+            <datalist id="brandList">
+              <option value="Daikin"><option value="Panasonic"><option value="LG">
+              <option value="Samsung"><option value="Sharp"><option value="Mitsubishi">
+              <option value="Gree"><option value="Changhong"><option value="Polytron">
+              <option value="Toshiba"><option value="Midea"><option value="Hisense">
+            </datalist>
+          </div>
+          <div>
+            <label>Kapasitas AC</label>
+            <input id="oCapacity" list="capList" placeholder="1 PK">
+            <datalist id="capList">
+              <option value="0.5 PK"><option value="1 PK"><option value="1.5 PK">
+              <option value="2 PK"><option value="2.5 PK"><option value="3 PK">
+              <option value="5 PK"><option value="Cassette"><option value="Floor Standing">
+            </datalist>
+          </div>
+          <div>
+            <label>Biaya (Rp) *</label>
+            <input id="oCost" type="number" min="0" required placeholder="75000">
+          </div>
+        </div>
+
+        <div class="row3">
+          <div>
+            <label>Tanggal Order</label>
+            <input id="oDate" type="date" required>
+          </div>
+          <div>
+            <label>Status</label>
+            <select id="oStatus">
+              <option value="Menunggu">Menunggu</option>
+              <option value="Proses">Proses</option>
+              <option value="Selesai">Selesai</option>
+            </select>
+          </div>
+          <div>
+            <label>Pembayaran</label>
+            <select id="oPaid">
+              <option value="0">Belum Bayar</option>
+              <option value="1">Sudah Bayar</option>
+            </select>
+          </div>
+        </div>
+
+        <label>Catatan (opsional)</label>
+        <textarea id="oNotes" placeholder="Contoh: AC kurang dingin, minta dicek freon"></textarea>
+
+        <div class="actions">
+          <button type="submit" class="btn primary" style="flex:1">💾 Simpan Order</button>
+          <button type="button" class="btn ghost" id="orderResetBtn">Reset</button>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>📋 Daftar Orderan Masuk</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Tgl</th><th>Customer</th><th>Lokasi</th><th>AC</th>
+              <th>Biaya</th><th>Status</th><th>Bayar</th><th>Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="orderTable"></tbody>
+        </table>
+      </div>
+      <div id="orderEmpty" class="empty hidden"><span class="big">📭</span>Belum ada orderan masuk</div>
+    </div>
+  </section>
+
+  <!-- ============ SERVICE REPORT ============ -->
+  <section id="tab-reports">
+    <div class="card">
+      <h2>🧾 Daftar Service Report</h2>
+      <p style="font-size:11.5px;color:#64748b;margin-bottom:10px">
+        Service report dibuat dari tombol <b>📝 Laporan</b> pada daftar orderan masuk.
+      </p>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Tgl Service</th><th>Customer</th><th>Teknisi</th><th>Pekerjaan</th><th>Catatan</th><th>Aksi</th></tr>
+          </thead>
+          <tbody id="reportTable"></tbody>
+        </table>
+      </div>
+      <div id="reportEmpty" class="empty hidden"><span class="big">🧾</span>Belum ada service report</div>
+    </div>
+  </section>
+
+  <!-- ============ KEUANGAN ============ -->
+  <section id="tab-finance">
+    <div class="stats">
+      <div class="stat green"><div class="lbl">Saldo Masuk</div><div class="val" id="finIn">Rp 0</div></div>
+      <div class="stat red"><div class="lbl">Saldo Keluar</div><div class="val" id="finOut">Rp 0</div></div>
+      <div class="stat blue"><div class="lbl">Saldo Akhir</div><div class="val" id="finBal">Rp 0</div></div>
+      <div class="stat amber"><div class="lbl">Jumlah Transaksi</div><div class="val" id="finCount">0</div></div>
+    </div>
+
+    <div class="card">
+      <h2>➕ Catat Transaksi Manual</h2>
+      <form id="finForm">
+        <div class="row">
+          <div>
+            <label>Jenis Transaksi</label>
+            <select id="fType">
+              <option value="in">Pemasukan</option>
+              <option value="out">Pengeluaran</option>
+            </select>
+          </div>
+          <div>
+            <label>Jumlah (Rp) *</label>
+            <input id="fAmount" type="number" min="0" required placeholder="50000">
+          </div>
+        </div>
+        <label>Keterangan *</label>
+        <input id="fDesc" required placeholder="Contoh: Beli freon, Bensin, Tip teknisi">
+        <div class="row">
+          <div>
+            <label>Tanggal</label>
+            <input id="fDate" type="date" required>
+          </div>
+          <div style="display:flex;align-items:flex-end">
+            <button type="submit" class="btn primary full" style="margin:0">💾 Simpan</button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <div class="card">
+      <h2>📊 Rekap Mutasi Saldo</h2>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr><th>Tanggal</th><th>Jenis</th><th>Keterangan</th><th>Jumlah</th><th>Aksi</th></tr>
+          </thead>
+          <tbody id="finTable"></tbody>
+        </table>
+      </div>
+      <div id="finEmpty" class="empty hidden"><span class="big">💸</span>Belum ada transaksi</div>
+      <p style="font-size:11px;color:#94a3b8;margin-top:10px">
+        ℹ️ Pemasukan otomatis diambil dari orderan dengan status <b>Sudah Bayar</b>.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============ REMINDER ============ -->
+  <section id="tab-reminders">
+    <div class="card">
+      <h2>🔔 Pusat Reminder WhatsApp</h2>
+      <p style="font-size:11.5px;color:#64748b">
+        Klik tombol hijau → otomatis diarahkan ke WhatsApp customer, lalu tekan <b>Send</b>.
+        Gratis, tanpa biaya API.
+      </p>
+    </div>
+    <div id="remList"></div>
+  </section>
+
+</main>
+
+<nav>
+  <button data-tab="dashboard" class="active"><span class="ic">🏠</span>Dashboard</button>
+  <button data-tab="orders"><span class="ic">📥</span>Order</button>
+  <button data-tab="reports"><span class="ic">🧾</span>Laporan</button>
+  <button data-tab="finance"><span class="ic">💰</span>Keuangan</button>
+  <button data-tab="reminders"><span class="ic">🔔</span>Reminder<span id="remBadge" class="badge hidden">0</span></button>
+</nav>
+
+<!-- ============ MODAL SERVICE REPORT ============ -->
+<div id="modalReport" class="modal hidden">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>🧾 Service Report</h3>
+      <button type="button" onclick="closeReportModal()">✕</button>
+    </div>
+    <div class="order-info" id="reportOrderInfo"></div>
+    <form id="reportForm">
+      <input type="hidden" id="rOrderId">
+      <label>Nama Teknisi *</label>
+      <input id="rTech" required placeholder="Nama teknisi">
+      <label>Pekerjaan yang Dilakukan *</label>
+      <textarea id="rWork" required placeholder="Cuci AC indoor & outdoor, vakum, cek freon..."></textarea>
+      <label>Catatan / Rekomendasi</label>
+      <textarea id="rNotes" placeholder="Kondisi AC, part diganti, saran untuk customer..."></textarea>
+      <div class="row">
+        <div>
+          <label>Tanggal Service *</label>
+          <input id="rDate" type="date" required>
+        </div>
+        <div>
+          <label>Status Order</label>
+          <select id="rStatus">
+            <option value="Selesai">Selesai</option>
+            <option value="Proses">Proses</option>
+            <option value="Menunggu">Menunggu</option>
+          </select>
+        </div>
+      </div>
+      <button type="submit" class="btn primary full">💾 Simpan Service Report</button>
+    </form>
+  </div>
+</div>
+
+<script>
+/* ============================================================
+   BERKAH TEKNIK UTAMA — SISTEM DIGITAL
+   Data tersimpan di localStorage browser (offline & gratis)
+   ============================================================ */
+
+const STORE_KEY = 'btu_data_v1';
+
+let db = loadDB();
+
+function defaultDB(){ return { orders: [], reports: [], finances: [] }; }
+
+function loadDB(){
+  try{
+    const raw = localStorage.getItem(STORE_KEY);
+    if(!raw) return defaultDB();
+    const d = JSON.parse(raw);
+    return {
+      orders: d.orders || [],
+      reports: d.reports || [],
+      finances: d.finances || []
+    };
+  }catch(e){ return defaultDB(); }
+}
+
+function saveDB(){
+  localStorage.setItem(STORE_KEY, JSON.stringify(db));
+}
+
+/* ---------- HELPERS ---------- */
+const $ = id => document.getElementById(id);
+
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+function todayStr(){
+  const d = new Date();
+  const off = d.getTimezoneOffset();
+  return new Date(d.getTime() - off*60000).toISOString().slice(0,10);
+}
+
+function fmtRp(n){
+  n = Number(n) || 0;
+  return 'Rp ' + n.toLocaleString('id-ID');
+}
+
+function fmtDate(s){
+  if(!s) return '-';
+  const d = new Date(s + 'T00:00:00');
+  if(isNaN(d)) return s;
+  return d.toLocaleDateString('id-ID', {day:'2-digit', month:'short', year:'numeric'});
+}
+
+function daysSince(s){
+  if(!s) return 9999;
+  const d = new Date(s + 'T00:00:00');
+  if(isNaN(d)) return 9999;
+  return Math.floor((Date.now() - d.getTime()) / 86400000);
+}
+
+function esc(s){
+  return String(s == null ? '' : s)
+    .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+    .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+}
+
+/* Normalisasi nomor HP ke format internasional 62 */
+function normalizePhone(p){
+  let d = String(p || '').replace(/\D/g, '');
+  if(!d) return '';
+  if(d.startsWith('62')) return d;
+  if(d.startsWith('0')) return '62' + d.slice(1);
+  if(d.startsWith('8')) return '62' + d;
+  return '62' + d;
+}
+
+/* Buka WhatsApp (gratis via wa.me) */
+function openWA(phone, message){
+  const p = normalizePhone(phone);
+  if(p.length < 10){
+    alert('Nomor HP tidak valid. Periksa kembali nomor customer.');
+    return;
+  }
+  const url = 'https://wa.me/' + p + '?text=' + encodeURIComponent(message);
+  window.open(url, '_blank');
+}
+
+/* ---------- TAB NAVIGASI ---------- */
+document.querySelectorAll('nav button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('nav button').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('section').forEach(s => s.classList.remove('active'));
+    btn.classList.add('active');
+    $('tab-' + btn.dataset.tab).classList.add('active');
+    window.scrollTo({top:0, behavior:'smooth'});
+  });
+});
+
+/* ============================================================
+   ORDER MASUK
+   ============================================================ */
+
+const orderForm = $('orderForm');
+
+orderForm.addEventListener('submit', e => {
+  e.preventDefault();
+
+  const id = $('oId').value;
+  const data = {
+    name: $('oName').value.trim(),
+    phone: $('oPhone').value.trim(),
+    location: $('oLocation').value.trim(),
+    brand: $('oBrand').value.trim(),
+    capacity: $('oCapacity').value.trim(),
+    cost: Number($('oCost').value) || 0,
+    date: $('oDate').value || todayStr(),
+    status: $('oStatus').value,
+    paid: $('oPaid').value === '1',
+    notes: $('oNotes').value.trim()
+  };
+
+  if(id){
+    const idx = db.orders.findIndex(o => o.id === id);
+    if(idx > -1) db.orders[idx] = Object.assign({}, db.orders[idx], data);
+  } else {
+    db.orders.unshift(Object.assign({ id: uid(), createdAt: Date.now() }, data));
+  }
+
+  saveDB();
+  resetOrderForm();
+  renderAll();
+  alert(id ? '✅ Order berhasil diperbarui' : '✅ Order berhasil disimpan');
+});
+
+$('orderResetBtn').addEventListener('click', resetOrderForm);
+
+function resetOrderForm(){
+  orderForm.reset();
+  $('oId').value = '';
+  $('oDate').value = todayStr();
+  $('oStatus').value = 'Menunggu';
+  $('oPaid').value = '0';
+  $('orderFormTitle').textContent = '➕ Input Orderan Masuk';
+}
+
+function editOrder(id){
+  const o = db.orders.find(x => x.id === id);
+  if(!o) return;
+  $('oId').value = o.id;
+  $('oName').value = o.name;
+  $('oPhone').value = o.phone;
+  $('oLocation').value = o.location;
+  $('oBrand').value = o.brand || '';
+  $('oCapacity').value = o.capacity || '';
+  $('oCost').value = o.cost;
+  $('oDate').value = o.date;
+  $('oStatus').value = o.status;
+  $('oPaid').value = o.paid ? '1' : '0';
+  $('oNotes').value = o.notes || '';
+  $('orderFormTitle').textContent = '✏️ Edit Order';
+  window.scrollTo({top:0, behavior:'smooth'});
+}
+
+function deleteOrder(id){
+  if(!confirm('Hapus order ini? Service report terkait juga akan dihapus.')) return;
+  db.orders = db.orders.filter(o => o.id !== id);
+  db.reports = db.reports.filter(r => r.orderId !== id);
+  saveDB();
+  renderAll();
+}
+
+/* ============================================================
+   SERVICE REPORT
+   ============================================================ */
+
+function openReportModal(orderId){
+  const o = db.orders.find(x => x.id === orderId);
+  if(!o) return;
+
+  $('rOrderId').value = o.id;
+  $('reportOrderInfo').innerHTML =
+    '<b>' + esc(o.name) + '</b><br>' +
+    '📱 ' + esc(o.phone) + '<br>' +
+    '📍 ' + esc(o.location) + '<br>' +
+    '❄️ ' + esc(o.brand || '-') + ' — ' + esc(o.capacity || '-') + '<br>' +
+    '💵 Biaya: ' + fmtRp(o.cost);
+
+  const existing = db.reports.find(r => r.orderId === o.id);
+  if(existing){
+    $('rTech').value = existing.tech || '';
+    $('rWork').value = existing.work || '';
+    $('rNotes').value = existing.notes || '';
+    $('rDate').value = existing.date || todayStr();
+    $('rStatus').value = o.status;
+  } else {
+    $('rTech').value = '';
+    $('rWork').value = '';
+    $('rNotes').value = '';
+    $('rDate').value = todayStr();
+    $('rStatus').value = 'Selesai';
+  }
+
+  $('modalReport').classList.remove('hidden');
+  document.body.style.overflow = 'hidden';
+}
+
+function closeReportModal(){
+  $('modalReport').classList.add('hidden');
+  document.body.style.overflow = '';
+}
+
+$('reportForm').addEventListener('submit', e => {
+  e.preventDefault();
+
+  const orderId = $('rOrderId').value;
+  const order = db.orders.find(o => o.id === orderId);
+  if(!order) return;
+
+  const payload = {
+    tech: $('rTech').value.trim(),
+    work: $('rWork').value.trim(),
+    notes: $('rNotes').value.trim(),
+    date: $('rDate').value || todayStr()
+  };
+
+  const idx = db.reports.findIndex(r => r.orderId === orderId);
+  if(idx > -1){
+    db.reports[idx] = Object.assign({}, db.reports[idx], payload);
+  } else {
+    db.reports.unshift(Object.assign({ id: uid(), orderId: orderId }, payload));
+  }
+
+  order.status = $('rStatus').value;
+
+  saveDB();
+  closeReportModal();
+  renderAll();
+  alert('✅ Service report berhasil disimpan');
+});
+
+function deleteReport(orderId){
+  if(!confirm('Hapus service report ini?')) return;
+  db.reports = db.reports.filter(r => r.orderId !== orderId);
+  saveDB();
+  renderAll();
+}
+
+/* ============================================================
+   KEUANGAN
+   ============================================================ */
+
+$('finForm').addEventListener('submit', e => {
+  e.preventDefault();
+  db.finances.unshift({
+    id: uid(),
+    type: $('fType').value,
+    amount: Number($('fAmount').value) || 0,
+    desc: $('fDesc').value.trim(),
+    date: $('fDate').value || todayStr()
+  });
+  saveDB();
+  $('finForm').reset();
+  $('fDate').value = todayStr();
+  renderAll();
+  alert('✅ Transaksi berhasil dicatat');
+});
+
+function deleteFinance(id){
+  if(!confirm('Hapus transaksi ini?')) return;
+  db.finances = db.finances.filter(f => f.id !== id);
+  saveDB();
+  renderAll();
+}
+
+function getFinanceSummary(){
+  let inTotal = 0, outTotal = 0;
+  // Pemasukan dari order yang sudah bayar
+  db.orders.forEach(o => { if(o.paid) inTotal += Number(o.cost) || 0; });
+  // Transaksi manual
+  db.finances.forEach(f => {
+    if(f.type === 'in') inTotal += Number(f.amount) || 0;
+    else outTotal += Number(f.amount) || 0;
+  });
+  return { inTotal, outTotal, balance: inTotal - outTotal };
+}
+
+/* ============================================================
+   RENDERING
+   ============================================================ */
+
+function renderAll(){
+  renderDashboard();
+  renderOrders();
+  renderReports();
+  renderFinance();
+  renderReminders();
+  resetOrderForm();
+}
+
+/* ---------- DASHBOARD ---------- */
+function renderDashboard(){
+  const total = db.orders.length;
+  const pending = db.orders.filter(o => o.status !== 'Selesai').length;
+  const sum = getFinanceSummary();
+
+  $('stOrders').textContent = total;
+  $('stPending').textContent = pending;
+  $('stIn').textContent = fmtRp(sum.inTotal);
+  $('stOut').textContent = fmtRp(sum.outTotal);
+
+  $('sumIn').textContent = fmtRp(sum.inTotal);
+  $('sumOut').textContent = fmtRp(sum.outTotal);
+  $('sumBal').textContent = fmtRp(sum.balance);
+  $('sumBal').style.color = sum.balance >= 0 ? '#16a34a' : '#dc2626';
+
+  // Banner reminder
+  const remCount = buildReminders().length;
+  const banner = $('dashBanner');
+  if(remCount > 0){
+    banner.innerHTML = '<div class="banner">🔔 Ada <b>' + remCount + '</b> reminder yang perlu dikirim ke pelanggan. Buka tab <b>Reminder</b>.</div>';
+  } else {
+    banner.innerHTML = '<div class="banner ok">✅ Tidak ada reminder yang tertunda. Semua pelanggan sudah di-follow up.</div>';
+  }
+
+  // Order terbaru
+  const recent = db.orders.slice(0, 5);
+  const wrap = $('dashRecent');
+  if(recent.length === 0){
+    wrap.innerHTML = '<div class="empty"><span class="big">📭</span>Belum ada orderan</div>';
+  } else {
+    wrap.innerHTML = '<div class="table-wrap"><table><thead><tr><th>Tgl</th><th>Customer</th><th>AC</th><th>Biaya</th><th>Status</th></tr></thead><tbody>' +
+      recent.map(o => '<tr>' +
+        '<td>' + fmtDate(o.date) + '</td>' +
+        '<td><b>' + esc(o.name) + '</b><br><span class="tag">' + esc(o.phone) + '</span></td>' +
+        '<td>' + esc(o.brand || '-') + '<br><span class="tag">' + esc(o.capacity || '-') + '</span></td>' +
+        '<td>' + fmtRp(o.cost) + '</td>' +
+        '<td><span class="pill ' + o.status.toLowerCase() + '">' + o.status + '</span></td>' +
+      '</tr>').join('') +
+      '</tbody></table></div>';
+  }
+}
+
+/* ---------- ORDER TABLE ---------- */
+function renderOrders(){
+  const tbody = $('orderTable');
+  const empty = $('orderEmpty');
+
+  if(db.orders.length === 0){
+    tbody.innerHTML = '';
+    empty.classList.remove('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+
+  tbody.innerHTML = db.orders.map(o => {
+    const hasReport = db.reports.some(r => r.orderId === o.id);
+    return '<tr>' +
+      '<td>' + fmtDate(o.date) + '</td>' +
+      '<td><b>' + esc(o.name) + '</b><br><span class="tag">' + esc(o.phone) + '</span></td>' +
+      '<td>' + esc(o.location) + '</td>' +
+      '<td>' + esc(o.brand || '-') + '<br><span class="tag">' + esc(o.capacity || '-') + '</span></td>' +
+      '<td><b>' + fmtRp(o.cost) + '</b></td>' +
+      '<td><span class="pill ' + o.status.toLowerCase() + '">' + o.status + '</span></td>' +
+      '<td><span class="pill ' + (o.paid ? 'lunas' : 'belum') + '">' + (o.paid ? 'Lunas' : 'Belum') + '</span></td>' +
+      '<td>' +
+        '<div style="display:flex;gap:5px;flex-wrap:wrap">' +
+          '<button class="btn wa sm" title="Kirim WhatsApp" onclick="waFollowUp(\'' + o.id + '\')">💬 WA</button>' +
+          '<button class="btn primary sm" title="Service Report" onclick="openReportModal(\'' + o.id + '\')">' + (hasReport ? '📝 Edit Laporan' : '📝 Laporan') + '</button>' +
+          '<button class="btn ghost sm" onclick="editOrder(\'' + o.id + '\')">✏️</button>' +
+          '<button class="btn danger sm" onclick="deleteOrder(\'' + o.id + '\')">🗑️</button>' +
+        '</div>' +
+      '</td>' +
+    '</tr>';
+  }).join('');
+}
+
+/* ---------- REPORT TABLE ---------- */
+function renderReports(){
+  const tbody = $('reportTable');
+  const empty = $('reportEmpty');
+
+  if(db.reports.length === 0){
+    tbody.innerHTML = '';
+    empty.classList.remove('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+
+  tbody.innerHTML = db.reports.map(r => {
+    const o = db.orders.find(x => x.id === r.orderId);
+    if(!o) return '';
+    return '<tr>' +
+      '<td>' + fmtDate(r.date) + '</td>' +
+      '<td><b>' + esc(o.name) + '</b><br><span class="tag">' + esc(o.phone) + '</span></td>' +
+      '<td>' + esc(r.tech) + '</td>' +
+      '<td>' + esc(r.work) + '</td>' +
+      '<td>' + esc(r.notes || '-') + '</td>' +
+      '<td>' +
+        '<button class="btn ghost sm" onclick="openReportModal(\'' + o.id + '\')">✏️</button> ' +
+        '<button class="btn danger sm" onclick="deleteReport(\'' + o.id + '\')">🗑️</button>' +
+      '</td>' +
+    '</tr>';
+  }).join('');
+}
+
+/* ---------- FINANCE ---------- */
+function renderFinance(){
+  const sum = getFinanceSummary();
+  $('finIn').textContent = fmtRp(sum.inTotal);
+  $('finOut').textContent = fmtRp(sum.outTotal);
+  $('finBal').textContent = fmtRp(sum.balance);
+  $('finBal').style.color = sum.balance >= 0 ? '#16a34a' : '#dc2626';
+
+  // Gabungkan transaksi: order lunas + manual
+  const tx = [];
+  db.orders.forEach(o => {
+    if(o.paid){
+      tx.push({
+        date: o.date,
+        type: 'in',
+        desc: 'Order — ' + o.name + ' (' + (o.brand || 'AC') + ')',
+        amount: Number(o.cost) || 0,
+        manual: false
+      });
+    }
+  });
+  db.finances.forEach(f => {
+    tx.push({
+      date: f.date,
+      type: f.type,
+      desc: f.desc,
+      amount: Number(f.amount) || 0,
+      manual: true,
+      id: f.id
+    });
+  });
+
+  tx.sort((a,b) => (b.date || '').localeCompare(a.date || ''));
+
+  $('finCount').textContent = tx.length;
+
+  const tbody = $('finTable');
+  const empty = $('finEmpty');
+
+  if(tx.length === 0){
+    tbody.innerHTML = '';
+    empty.classList.remove('hidden');
+    return;
+  }
+  empty.classList.add('hidden');
+
+  tbody.innerHTML = tx.map(t => {
+    return '<tr>' +
+      '<td>' + fmtDate(t.date) + '</td>' +
+      '<td><span class="pill ' + t.type + '">' + (t.type === 'in' ? 'Masuk' : 'Keluar') + '</span></td>' +
+      '<td>' + esc(t.desc) + (t.manual ? '' : ' <span class="tag">(otomatis)</span>') + '</td>' +
+      '<td style="font-weight:700;color:' + (t.type === 'in' ? '#16a34a' : '#dc2626') + '">' +
+        (t.type === 'in' ? '+' : '−') + ' ' + fmtRp(t.amount) + '</td>' +
+      '<td>' + (t.manual
+        ? '<button class="btn danger sm" onclick="deleteFinance(\'' + t.id + '\')">🗑️</button>'
+        : '<span class="tag">—</span>') + '</td>' +
+    '</tr>';
+  }).join('');
+}
+
+/* ---------- REMINDER ---------- */
+function buildReminders(){
+  const list = [];
+
+  db.orders.forEach(o => {
+    if(o.status === 'Menunggu' || o.status === 'Proses'){
+      list.push({
+        kind: 'followup',
+        orderId: o.id,
+        name: o.name,
+        phone: o.phone,
+        location: o.location,
+        brand: o.brand,
+        capacity: o.capacity,
+        cost: o.cost,
+        status: o.status,
+        date: o.date
+      });
+    } else if(o.status === 'Selesai'){
+      const rep = db.reports.find(r => r.orderId === o.id);
+      const refDate = rep ? rep.date : o.date;
+      if(daysSince(refDate) >= 90){
+        list.push({
+          kind: 'maintenance',
+          orderId: o.id,
+          name: o.name,
+          phone: o.phone,
+          location: o.location,
+          brand: o.brand,
+          capacity: o.capacity,
+          lastService: refDate
+        });
+      }
+    }
+  });
+
+  return list;
+}
+
+function renderReminders(){
+  const list = buildReminders();
+  const badge = $('remBadge');
+  if(list.length > 0){
+    badge.textContent = list.length;
+    badge.classList.remove('hidden');
+  } else {
+    badge.classList.add('hidden');
+  }
+
+  const wrap = $('remList');
+  if(list.length === 0){
+    wrap.innerHTML = '<div class="card"><div class="empty"><span class="big">✅</span>Tidak ada reminder yang perlu dikirim saat ini.<br><span style="font-size:11px">Reminder maintenance muncul otomatis 90 hari setelah service terakhir.</span></div></div>';
+    return;
+  }
+
+  wrap.innerHTML = list.map(r => {
+    if(r.kind === 'followup'){
+      return '<div class="rem-item">' +
+        '<h4>📌 Follow-up Order — ' + esc(r.name) + '</h4>' +
+        '<div class="meta">' +
+          '📱 <b>' + esc(r.phone) + '</b><br>' +
+          '📍 ' + esc(r.location) + '<br>' +
+          '❄️ ' + esc(r.brand || '-') + ' — ' + esc(r.capacity || '-') + '<br>' +
+          '💵 ' + fmtRp(r.cost) + ' · Status: <b>' + esc(r.status) + '</b><br>' +
+          '📅 Order: ' + fmtDate(r.date) +
+        '</div>' +
+        '<button class="btn wa sm" onclick="waFollowUp(\'' + r.orderId + '\')">💬 Kirim Reminder WA</button>' +
+      '</div>';
+    } else {
+      return '<div class="rem-item maint">' +
+        '<h4>🔄 Reminder Maintenance — ' + esc(r.name) + '</h4>' +
+        '<div class="meta">' +
+          '📱 <b>' + esc(r.phone) + '</b><br>' +
+          '📍 ' + esc(r.location) + '<br>' +
+          '❄️ ' + esc(r.brand || '-') + ' — ' + esc(r.capacity || '-') + '<br>' +
+          '📅 Service terakhir: ' + fmtDate(r.lastService) + ' (' + daysSince(r.lastService) + ' hari lalu)' +
+        '</div>' +
+        '<button class="btn wa sm" onclick="waMaintenance(\'' + r.orderId + '\')">💬 Kirim Reminder WA</button>' +
+      '</div>';
+    }
+  }).join('');
+}
+
+/* ---------- WHATSAPP REMINDER TEMPLATES ---------- */
+function waFollowUp(orderId){
+  const o = db.orders.find(x => x.id === orderId);
+  if(!o) return;
+
+  const msg =
+    'Halo Bapak/Ibu *' + o.name + '*,\n\n' +
+    'Kami dari *Berkah Teknik Utama* 🛠️\n' +
+    'Ingin mengonfirmasi pesanan cuci AC Anda dengan detail:\n\n' +
+    '❄️ Merk AC: ' + (o.brand || '-') + '\n' +
+    '📐 Kapasitas: ' + (o.capacity || '-') + '\n' +
+    '📍 Lokasi: ' + o.location + '\n' +
+    '💵 Biaya: ' + fmtRp(o.cost) + '\n' +
+    '📅 Tanggal Order: ' + fmtDate(o.date) + '\n' +
+    '📌 Status: ' + o.status + '\n\n' +
+    'Apakah jadwal kunjungan teknisi bisa kami atur? Mohon konfirmasinya ya 🙏\n\n' +
+    'Terima kasih atas kepercayaan Anda.\n' +
+    '*Berkah Teknik Utama*';
+
+  openWA(o.phone, msg);
+}
+
+function waMaintenance(orderId){
+  const o = db.orders.find(x => x.id === orderId);
+  if(!o) return;
+  const rep = db.reports.find(r => r.orderId === o.id);
+  const refDate = rep ? rep.date : o.date;
+
+  const msg =
+    'Halo Bapak/Ibu *' + o.name + '*,\n\n' +
+    'Kami dari *Berkah Teknik Utama* 🛠️\n\n' +
+    'Sudah 3 bulan sejak terakhir kami melakukan cuci AC di:\n' +
+    '📍 ' + o.location + '\n' +
+    '❄️ ' + (o.brand || '-') + ' — ' + (o.capacity || '-') + '\n' +
+    '📅 ' + fmtDate(refDate) + '\n\n' +
+    'Saatnya cuci AC lagi agar kinerja AC tetap optimal, dingin maksimal, dan hemat listrik 😊\n\n' +
+    'Apakah Bapak/Ibu ingin menjadwalkan cuci AC bulan ini?\n\n' +
+    'Terima kasih 🙏\n' +
+    '*Berkah Teknik Utama*';
+
+  openWA(o.phone, msg);
+}
+
+/* ============================================================
+   INISIALISASI
+   ============================================================ */
+(function init(){
+  $('oDate').value = todayStr();
+  $('fDate').value = todayStr();
+  renderAll();
+})();
+
+// Tutup modal jika klik area luar
+$('modalReport').addEventListener('click', e => {
+  if(e.target.id === 'modalReport') closeReportModal();
+});
+
+// Save otomatis tanggal default saat reset form
+const origResetOrderForm = resetOrderForm;
+resetOrderForm = function(){
+  origResetOrderForm();
+};
+</script>
+</body>
+</html>
